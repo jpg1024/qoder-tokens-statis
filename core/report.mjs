@@ -1,6 +1,7 @@
 // Aggregation + panel payload built from the index cache.
 
 import { createModelResolver } from "./modelnames.mjs";
+import { priceForModel, PRICE_FETCHED_AT } from "./prices.mjs";
 
 const DAY = 86400000;
 
@@ -245,6 +246,8 @@ export function buildPanelPayload(index) {
   const sessions = [];
   const sessionIdx = new Map();
   const requests = [];
+  const priceSeen = new Set();
+  const prices = [];
 
   const sorted = [...index.requests].sort((a, b) => String(a.ts ?? "").localeCompare(String(b.ts ?? "")));
   for (const rec of sorted) {
@@ -274,6 +277,11 @@ export function buildPanelPayload(index) {
       mi = models.length;
       modelIdx.set(m.name, mi);
       models.push({ name: m.name, provider: m.provider });
+      const pr = priceForModel(m.name, rec.modelKey);
+      if (pr && !priceSeen.has(pr.name)) {
+        priceSeen.add(pr.name);
+        prices.push({ name: pr.name, source: pr.source, inCache: pr.inCache, inMiss: pr.inMiss, out: pr.out, note: pr.note || null });
+      }
     }
 
     const e = est(index, rec);
@@ -293,6 +301,8 @@ export function buildPanelPayload(index) {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     totals: { requests: requests.length, sessions: sessions.length, models: models.length },
+    prices,
+    priceFetchedAt: PRICE_FETCHED_AT,
     models,
     sessions,
     requests,

@@ -62,6 +62,16 @@
     border-radius: 8px; padding: 5px 9px; }
   .dates input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 13px 0; }
+  .price-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 13px;
+    background: var(--card); border: 1px dashed var(--border); border-radius: 12px; padding: 8px 13px; box-shadow: var(--shadow); }
+  .price-bar .pb-title { font-size: 12px; font-weight: 700; color: var(--accent-2); }
+  .price-bar .pb-meta { font-size: 11px; color: var(--muted); }
+  .price-chip { display: inline-flex; align-items: baseline; gap: 7px; font-size: 11.5px;
+    background: var(--track); border-radius: 9px; padding: 4px 10px; }
+  .price-chip b { font-weight: 700; }
+  .price-chip .src { color: var(--muted); font-size: 10.5px; }
+  .price-chip .pv { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .price-chip .pv em { font-style: normal; color: var(--text); font-weight: 600; }
   @media (max-width: 860px) { .cards { grid-template-columns: repeat(2, 1fr); } }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 13px 15px;
     box-shadow: var(--shadow); position: relative; overflow: hidden; }
@@ -175,6 +185,8 @@
     </div>
     <span style="margin-left:auto;color:var(--muted);font-size:11.5px" id="filterEcho"></span>
   </div>
+
+  <section class="price-bar" id="priceBar" style="display:none"></section>
 
   <section class="cards" id="cards"></section>
 

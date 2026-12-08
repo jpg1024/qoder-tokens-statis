@@ -134,7 +134,7 @@ async function handle(request) {
       return reply({ id, result: {
         protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].includes(params.protocolVersion) ? params.protocolVersion : "2025-11-25",
         capabilities: { tools: {}, resources: {} },
-        serverInfo: { name: "qoder-tokens", version: "0.2.0" },
+        serverInfo: { name: "qoder-tokens", version: "0.3.0" },
       } });
     }
     case "ping":

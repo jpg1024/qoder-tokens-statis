@@ -2,7 +2,7 @@
   "name": "qoder-tokens-statis",
   "displayName": "Qoder Tokens 统计",
   "description": "本地查询并可视化 Qoder CN 的 token 与积分消耗：侧边面板、一键刷新、工作区/分支/模型供应商维度。全程本机只读解析，不联网。",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "jpg1024",
   "license": "MIT",
   "engines": {

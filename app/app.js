@@ -458,10 +458,30 @@ function hostContext(value) {
   paintTheme();
   size();
 }
+function renderPrices() {
+  const bar = $("priceBar");
+  const list = data.prices || [];
+  if (!list.length) { bar.style.display = "none"; return; }
+  bar.style.display = "";
+  bar.innerHTML = "";
+  bar.appendChild(el("span", "pb-title", "参考价格 ¥/M tokens"));
+  list.forEach((p) => {
+    const chip = el("span", "price-chip");
+    chip.appendChild(el("b", "", p.name));
+    chip.appendChild(el("span", "src", p.source));
+    const pv = el("span", "pv");
+    pv.innerHTML = "命中 <em>" + p.inCache + "</em> · 输入 <em>" + p.inMiss + "</em> · 输出 <em>" + p.out + "</em>";
+    chip.appendChild(pv);
+    if (p.note) chip.title = p.note;
+    bar.appendChild(chip);
+  });
+  bar.appendChild(el("span", "pb-meta", "抓取于 " + (data.priceFetchedAt || "-") + " · 区间为峰谷价（高峰=工作日 9-12/14-18 时）· 仅供参考，非账单口径"));
+}
 function applySnapshot(params) {
   const sc = params && params.structuredContent;
   if (!sc || !sc.payload || !Array.isArray(sc.payload.requests)) throw new Error("数据格式不正确");
   data = sc.payload;
+  renderPrices();
   const g = new Date(data.generatedAt);
   $("genAt").textContent = g.getFullYear() + "-" + pad(g.getMonth() + 1) + "-" + pad(g.getDate()) + " " + pad(g.getHours()) + ":" + pad(g.getMinutes());
   if (data.truncated) showToast("数据量较大，面板仅保留最近 <b>" + fmtX(data.requests.length) + "</b> 条请求");
@@ -581,7 +601,7 @@ if (standalone) {
 } else {
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "qoder-tokens-panel", version: "0.2.0" },
+    appInfo: { name: "qoder-tokens-panel", version: "0.3.0" },
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   }).then((result) => {
     if (closed) return;
