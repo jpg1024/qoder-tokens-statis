@@ -108,12 +108,32 @@ function sumTokens(rs) {
   rs.forEach((q) => { i += q.i; o += q.o; c += q.c || 0; });
   return { i, o, c };
 }
+function priceVals(s) {
+  const parts = String(s).split("~").map(Number);
+  return parts.length > 1 && isFinite(parts[1]) ? [parts[0], parts[1]] : [parts[0] || 0, parts[0] || 0];
+}
+function fmtMoney(x) {
+  if (x >= 10000) return (x / 10000).toFixed(2) + "万";
+  if (x >= 100) return x.toFixed(0);
+  return x.toFixed(2);
+}
 function renderCards(rs, rg) {
   const host = $("cards");
   host.innerHTML = "";
   const t = sumTokens(rs);
   const sset = {}; const wsSet = {};
-  rs.forEach((q) => { sset[q.s] = 1; wsSet[data.sessions[q.s].ws] = 1; });
+  let costLo = 0; let costHi = 0; let pricedReqs = 0;
+  const unpriced = new Set();
+  rs.forEach((q) => {
+    sset[q.s] = 1; wsSet[data.sessions[q.s].ws] = 1;
+    const mdl = data.models[q.m];
+    if (mdl.pi === null || mdl.pi === undefined) { unpriced.add(mdl.name); return; }
+    const p = data.prices[mdl.pi];
+    const a = priceVals(p.inMiss); const b = priceVals(p.out);
+    costLo += (q.i * a[0] + q.o * b[0]) / 1e6;
+    costHi += (q.i * a[1] + q.o * b[1]) / 1e6;
+    pricedReqs += 1;
+  });
   let deltaTok = null; let deltaCred = null;
   if (rg.since !== null && rg.until !== null) {
     const len = rg.until - rg.since;
@@ -143,6 +163,14 @@ function renderCards(rs, rg) {
   add("var(--accent-2)", "活跃会话", fmtX(Object.keys(sset).length),
     "覆盖 <b>" + Object.keys(wsSet).length + "</b> 个工作区", null);
   add("var(--amber)", "积分 credits", (Math.round(t.c * 100) / 100).toFixed(2), "每轮实扣 · 真实值", deltaCred);
+  if (data.prices && data.prices.length) {
+    const range = costHi - costLo > 0.005;
+    const meta = "挂牌价 · 缓存未命中口径 · " + fmtX(pricedReqs) + " 次请求已计价"
+      + (unpriced.size ? " · " + unpriced.size + " 个模型无价未计" : "");
+    add("var(--rose)", "参考费用 · " + rg.label, "¥" + fmtMoney(costLo) + (range ? " ~ ¥" + fmtMoney(costHi) : ""),
+      meta, null);
+    host.lastChild.firstChild.lastChild.title = "按 " + (data.priceFetchedAt || "-") + " 抓取的官方/千问AI平台挂牌价估算；DeepSeek 区间为闲~峰；实际计费含缓存命中会更低";
+  }
 }
 
 let trendChart = null;

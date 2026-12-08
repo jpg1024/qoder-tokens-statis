@@ -61,7 +61,8 @@
   .dates input { font: inherit; font-size: 12.5px; color: var(--text); background: var(--bg); border: 1px solid var(--border);
     border-radius: 8px; padding: 5px 9px; }
   .dates input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 13px 0; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 13px 0; }
+  @media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, 1fr); } }
   .price-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 13px;
     background: var(--card); border: 1px dashed var(--border); border-radius: 12px; padding: 8px 13px; box-shadow: var(--shadow); }
   .price-bar .pb-title { font-size: 12px; font-weight: 700; color: var(--accent-2); }

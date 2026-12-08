@@ -246,7 +246,7 @@ export function buildPanelPayload(index) {
   const sessions = [];
   const sessionIdx = new Map();
   const requests = [];
-  const priceSeen = new Set();
+  const priceSeen = new Map();
   const prices = [];
 
   const sorted = [...index.requests].sort((a, b) => String(a.ts ?? "").localeCompare(String(b.ts ?? "")));
@@ -276,12 +276,16 @@ export function buildPanelPayload(index) {
     if (mi === undefined) {
       mi = models.length;
       modelIdx.set(m.name, mi);
-      models.push({ name: m.name, provider: m.provider });
       const pr = priceForModel(m.name, rec.modelKey);
-      if (pr && !priceSeen.has(pr.name)) {
-        priceSeen.add(pr.name);
-        prices.push({ name: pr.name, source: pr.source, inCache: pr.inCache, inMiss: pr.inMiss, out: pr.out, note: pr.note || null });
+      let pi = null;
+      if (pr) {
+        if (!priceSeen.has(pr.name)) {
+          priceSeen.set(pr.name, prices.length);
+          prices.push({ name: pr.name, source: pr.source, inCache: pr.inCache, inMiss: pr.inMiss, out: pr.out, note: pr.note || null });
+        }
+        pi = priceSeen.get(pr.name);
       }
+      models.push({ name: m.name, provider: m.provider, pi });
     }
 
     const e = est(index, rec);
