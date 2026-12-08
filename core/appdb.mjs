@@ -103,7 +103,7 @@ export async function loadAppData() {
 
   try {
     const rows = db
-      .prepare("select profile_id, provider_display_name, model_display_name, model_key from byok_model_profiles")
+      .prepare("select profile_id, provider_display_name, model_display_name, model_key, endpoint_url from byok_model_profiles")
       .all();
     for (const r of rows) {
       if (!r.profile_id) continue;
@@ -113,6 +113,7 @@ export async function loadAppData() {
         key: prev.key || (r.model_key ? String(r.model_key) : r.model_display_name ? String(r.model_display_name) : null),
         provider: r.provider_display_name ? String(r.provider_display_name) : prev.provider || null,
         display: r.model_display_name ? String(r.model_display_name) : null,
+        endpoint: r.endpoint_url ? String(r.endpoint_url) : prev.endpoint || null,
       };
     }
   } catch {

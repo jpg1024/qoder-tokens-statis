@@ -305,26 +305,85 @@ function buildDetail(sid, rs) {
   sc.appendChild(t);
   return sc;
 }
+const listState = {
+  sort: { key: "last", dir: "desc" },
+  applied: { ws: "", dir: "", from: null, to: null },
+  lastRows: [],
+};
+const SORTERS = { last: (b) => b.last, i: (b) => b.i, o: (b) => b.o, total: (b) => b.i + b.o, n: (b) => b.n };
+function fillDatalist(id, values) {
+  const dl = $(id);
+  if (!dl) return;
+  dl.innerHTML = "";
+  values.forEach((v) => { const o = el("option"); o.value = v; dl.appendChild(o); });
+}
+function applyListFilter() {
+  listState.applied.ws = $("fWs").value.trim();
+  listState.applied.dir = $("fDir").value.trim();
+  listState.applied.from = $("fFrom").value ? new Date($("fFrom").value + "T00:00:00").getTime() : null;
+  listState.applied.to = $("fTo").value ? new Date($("fTo").value + "T23:59:59").getTime() : null;
+  render();
+}
+function resetListFilter() {
+  $("fWs").value = ""; $("fDir").value = ""; $("fFrom").value = ""; $("fTo").value = "";
+  listState.applied = { ws: "", dir: "", from: null, to: null };
+  render();
+}
+function onSortClick(key) {
+  if (listState.sort.key === key) listState.sort.dir = listState.sort.dir === "desc" ? "asc" : "desc";
+  else listState.sort = { key, dir: "desc" };
+  render();
+}
 function renderSessions(rs) {
+  listState.lastRows = rs;
   const byS = {};
   rs.forEach((q) => {
     const b = byS[q.s] || (byS[q.s] = { s: q.s, i: 0, o: 0, n: 0, last: 0, models: {} });
     b.i += q.i; b.o += q.o; b.n += 1; b.last = Math.max(b.last, q.t);
     b.models[data.models[q.m].name] = 1;
   });
-  const list = Object.keys(byS).map((k) => byS[k]).sort((a, b) => (b.i + b.o) - (a.i + a.o));
+  const list = Object.keys(byS).map((k) => byS[k]);
+  const wsVals = new Set(); const dirVals = new Set();
+  list.forEach((b) => { const s = data.sessions[b.s]; if (s.ws) wsVals.add(s.ws); if (s.dir) dirVals.add(s.dir); });
+  fillDatalist("wsList", [...wsVals].sort());
+  fillDatalist("dirList", [...dirVals].sort());
+  const a = listState.applied;
+  const filtered = list.filter((b) => {
+    const s = data.sessions[b.s];
+    if (a.ws && !String(s.ws || "").toLowerCase().includes(a.ws.toLowerCase())) return false;
+    if (a.dir && !String(s.dir || "").toLowerCase().includes(a.dir.toLowerCase())) return false;
+    if (a.from !== null && b.last < a.from) return false;
+    if (a.to !== null && b.last > a.to) return false;
+    return true;
+  });
+  const get = SORTERS[listState.sort.key] || SORTERS.last;
+  const mult = listState.sort.dir === "asc" ? 1 : -1;
+  filtered.sort((x, y) => (get(x) - get(y)) * mult);
+  const echo = $("fEcho");
+  if (echo) echo.textContent = (a.ws || a.dir || a.from || a.to)
+    ? `筛选出 ${filtered.length}/${list.length} 个会话` : `共 ${list.length} 个会话`;
+
   const t = $("sessions");
   t.innerHTML = "";
   const thead = el("thead");
   const htr = el("tr");
-  ["", "最近活动", "工作区", "目录", "分支", "模型", "输入", "输出", "合计", "请求", "会话标题"].forEach((lab, idx) => {
-    htr.appendChild(el("th", idx >= 6 && idx <= 9 ? "num" : "", lab));
+  const cols = [["", ""], ["最近活动", "last"], ["工作区", ""], ["目录", ""], ["分支", ""], ["模型", ""],
+    ["输入", "i"], ["输出", "o"], ["合计", "total"], ["请求", "n"], ["会话标题", ""]];
+  cols.forEach(([lab, key], idx) => {
+    const th = el("th", (idx >= 6 && idx <= 9) ? "num" : "", lab);
+    if (key) {
+      th.classList.add("sortable");
+      if (listState.sort.key === key) th.appendChild(el("span", "arr", listState.sort.dir === "desc" ? "▼" : "▲"));
+      th.title = "点击排序";
+      th.addEventListener("click", () => onSortClick(key));
+    }
+    htr.appendChild(th);
   });
   thead.appendChild(htr);
   t.appendChild(thead);
   const tbody = el("tbody");
   t.appendChild(tbody);
-  if (!list.length) {
+  if (!filtered.length) {
     const er = el("tr");
     const ec = el("td", "", "所选范围内暂无会话记录。");
     ec.colSpan = 11;
@@ -332,7 +391,7 @@ function renderSessions(rs) {
     tbody.appendChild(er);
     return;
   }
-  list.forEach((b) => {
+  filtered.forEach((b) => {
     const s = data.sessions[b.s];
     const tr = el("tr", "srow");
     const td0 = el("td");
@@ -411,7 +470,15 @@ function applySnapshot(params) {
 function receive(event) {
   if (event.source !== window.parent || closed) return;
   const message = event.data;
-  if (!message || message.jsonrpc !== "2.0" || typeof message !== "object") return;
+  if (!message || typeof message !== "object") return;
+  if (message.jsonrpc !== "2.0") {
+    // legacy Qoder-IDE webview shell: host posts {type:"payload", data, refresh}
+    if (message.type === "payload" && message.data) {
+      try { applySnapshot({ structuredContent: { payload: message.data, refresh: message.refresh } }); report("已连接"); }
+      catch (e) { report(e.message, true); }
+    }
+    return;
+  }
   if (!message.method && pending.has(message.id)) {
     const task = pending.get(message.id);
     if (!("error" in message) && !("result" in message)) return;
@@ -441,7 +508,13 @@ function dispose() {
   window.removeEventListener("resize", size);
 }
 async function refresh() {
-  if (!ready || busy || closed) return;
+  if (busy || closed) return;
+  if (!ready) {
+    const cmd = window.__QTS_CMD__ || "node core/cli.mjs html --open";
+    showToast("浏览器快照无法自刷新。在 Qoder 面板点「刷新数据」，或复制命令重跑：<code>" + cmd.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</code>");
+    try { if (navigator.clipboard) navigator.clipboard.writeText(cmd); } catch {}
+    return;
+  }
   busy = true;
   $("refreshBtn").classList.add("loading");
   $("refreshLabel").textContent = "刷新中…";
@@ -488,17 +561,27 @@ function onDate() {
 }
 $("dateFrom").addEventListener("change", onDate);
 $("dateTo").addEventListener("change", onDate);
+$("fApply").addEventListener("click", applyListFilter);
+$("fReset").addEventListener("click", resetListFilter);
+["fWs", "fDir"].forEach((id) => $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") applyListFilter(); }));
 
 // ---------- boot ----------
+const standalone = window.parent === window;
 window.addEventListener("message", receive);
 window.addEventListener("resize", size);
 window.addEventListener("pagehide", dispose);
-if (window.parent === window) {
-  report("请在 Qoder 客户端内打开本面板（独立打开无法连接数据服务）", true);
+if (standalone) {
+  const inline = window.__QTS_INLINE__;
+  if (inline && inline.payload) {
+    applySnapshot({ structuredContent: inline });
+    report("浏览器快照模式");
+  } else {
+    report("请在 Qoder 客户端内打开本面板（独立打开无法连接数据服务）", true);
+  }
 } else {
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "qoder-tokens-panel", version: "0.1.1" },
+    appInfo: { name: "qoder-tokens-panel", version: "0.2.0" },
     appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
   }).then((result) => {
     if (closed) return;

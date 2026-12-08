@@ -26,7 +26,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { background: var(--bg); background-image: var(--bg-grad); color: var(--text);
     font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; padding: 22px 20px 34px; }
-  .wrap { max-width: 1160px; margin: 0 auto; }
+  .wrap { max-width: 1440px; margin: 0 auto; width: min(1440px, 100%); }
   header { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
   .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--grad-btn); flex: none;
     display: grid; place-items: center; box-shadow: var(--shadow-lg); margin-top: 2px; }
@@ -93,12 +93,23 @@
   .rank-val b { color: var(--text); }
   .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 99px;
     padding: 2px 8px; border: 1px solid transparent; font-family: Consolas, monospace; }
-  .badge.branch { color: var(--teal); background: color-mix(in srgb, var(--teal) 12%, transparent); border-color: color-mix(in srgb, var(--teal) 30%, transparent); }
+  .badge.branch { color: var(--teal); background: transparent; border-color: transparent; padding: 2px 4px; }
+  tr.srow:hover .badge.branch { background: color-mix(in srgb, var(--teal) 10%, transparent); }
   .badge.model { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); font-family: inherit; }
   .badge.model.byok { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); border-color: color-mix(in srgb, var(--amber) 32%, transparent); }
   .ws-chip { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 11%, transparent); border-radius: 6px; padding: 1px 6px; font-size: 11px; font-weight: 600; }
   .dir { color: var(--muted); font-size: 11.5px; font-family: Consolas, monospace; }
   .session-scroll { max-height: 480px; overflow: auto; border-radius: 10px; }
+  .list-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-bottom: 12px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 10px 13px; }
+  .list-filter label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+  .list-filter input { font: inherit; font-size: 12.5px; color: var(--text); background: var(--card);
+    border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; min-width: 130px; }
+  .list-filter input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn-sm { font-size: 12.5px; padding: 7px 15px; border-radius: 9px; }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent); }
+  th.sortable .arr { font-size: 10px; margin-left: 3px; color: var(--accent); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
   th { text-align: left; color: var(--muted); font-weight: 600; font-size: 11.5px; padding: 7px 8px;
     border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; background: var(--card); z-index: 2; }
@@ -181,6 +192,15 @@
   </div>
 
   <section class="panel"><h2>会话列表 <span class="hint">点击行展开逐请求明细</span></h2>
+    <div class="list-filter">
+      <label>工作区<input id="fWs" list="wsList" placeholder="全部" autocomplete="off"><datalist id="wsList"></datalist></label>
+      <label>目录<input id="fDir" list="dirList" placeholder="全部" autocomplete="off"><datalist id="dirList"></datalist></label>
+      <label>起始日期<input type="date" id="fFrom"></label>
+      <label>结束日期<input type="date" id="fTo"></label>
+      <button type="button" class="btn btn-sm" id="fApply">查询</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="fReset">重置</button>
+      <span style="color:var(--muted);font-size:11.5px;align-self:center" id="fEcho"></span>
+    </div>
     <div class="session-scroll"><table id="sessions"></table></div></section>
 
   <footer>

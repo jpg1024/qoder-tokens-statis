@@ -70,7 +70,6 @@ function loadCatalog() {
   return labels;
 }
 
-// Prettify a raw key: "step-5-preview" -> "Step 5 Preview", "qwen3.8-max" -> "Qwen3.8 Max".
 function prettifyKey(key) {
   return String(key)
     .replace(/[-_]+/g, " ")
@@ -79,8 +78,57 @@ function prettifyKey(key) {
     .replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
-// byokModelMap: { "<profileId>": { key, provider, display } } from the app database.
+// Last-resort provider guess from the model key when the BYOK profile row was
+// deleted and no display name survives anywhere.
+const KEY_BRANDS = [
+  ["step", "阶跃星辰"],
+  ["qwen", "通义千问"],
+  ["tongyi", "通义千问"],
+  ["deepseek", "DeepSeek"],
+  ["glm", "智谱"],
+  ["chatglm", "智谱"],
+  ["kimi", "Kimi"],
+  ["moonshot", "Kimi"],
+  ["doubao", "豆包"],
+  ["minimax", "MiniMax"],
+  ["hunyuan", "腾讯混元"],
+  ["claude", "Anthropic"],
+  ["gpt", "OpenAI"],
+  ["o1", "OpenAI"],
+  ["o3", "OpenAI"],
+  ["openai", "OpenAI"],
+  ["llama", "Meta"],
+  ["gemini", "Google"],
+  ["mistral", "Mistral"],
+  ["sensenova", "商汤"],
+  ["spark", "讯飞星火"],
+];
+
+function inferBrand(key) {
+  const k = String(key).toLowerCase();
+  let best = null;
+  for (const [prefix, brand] of KEY_BRANDS) {
+    if (k.startsWith(prefix) && (!best || prefix.length > best[0].length)) best = [prefix, brand];
+  }
+  return best ? best[1] : null;
+}
+
+// "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1" -> "qianwenaiapi.com"
+function hostFromEndpoint(endpoint) {
+  try {
+    const host = new URL(endpoint).hostname.toLowerCase();
+    const parts = host.split(".").filter(Boolean);
+    if (parts.length >= 2) return parts.slice(-2).join(".");
+    return host || null;
+  } catch {
+    return null;
+  }
+}
+
+// byokModelMap: { "<profileId>": { key, provider, display, endpoint } } from the app database.
 // resolve(rawKey) -> { name, provider }
+// BYOK naming priority: provider_display_name > endpoint domain > brand inferred
+// from the model key > "自定义模型 · <id6>".
 export function createModelResolver(byokModelMap = {}) {
   const catalog = loadCatalog();
   // Reverse index: bare model keys used inside BYOK profiles ("step-5-preview").
@@ -96,13 +144,12 @@ export function createModelResolver(byokModelMap = {}) {
   }
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  function byokInfo(id) {
-    const info = byokModelMap[id];
-    if (!info) return null;
-    const label = info.display || (info.key ? catalog[info.key] || prettifyKey(info.key) : null);
+  function byokResult(info, labelFallback) {
+    const label = info.display || (info.key ? catalog[info.key] || prettifyKey(info.key) : null) || labelFallback;
     if (!label) return null;
-    const brand = info.provider || "BYOK";
-    return { name: `${brand} · ${label}`, provider: info.provider ? `BYOK · ${info.provider}` : "BYOK 接入" };
+    const brand = info.provider || hostFromEndpoint(info.endpoint) || inferBrand(info.key || label);
+    if (brand) return { name: `${brand} · ${label}`, provider: `BYOK · ${brand}` };
+    return { name: `自定义模型 · ${label}`, provider: "BYOK 接入" };
   }
 
   return function resolve(rawKey) {
@@ -114,27 +161,43 @@ export function createModelResolver(byokModelMap = {}) {
       const id = rawKey.slice(5);
       const slash = id.lastIndexOf("/");
       if (slash !== -1) {
-        const name = prettifyKey(id.slice(slash + 1));
-        return { name: `BYOK · ${name}`, provider: "BYOK 接入" };
+        // "byok:qoder-custom-<guid>/<modelKey>": key survives even after profile deletion.
+        const key = id.slice(slash + 1);
+        const info = byokModelMap[id.slice(0, slash)] || byokKeys.get(key.toLowerCase()) || {};
+        return byokResult({ ...info, key: info.key || key }) || { name: `自定义模型 · ${key}`, provider: "BYOK 接入" };
       }
-      const info = byokInfo(id);
-      if (info) return info;
+      const info = byokModelMap[id];
+      if (info) {
+        const r = byokResult(info);
+        if (r) return r;
+      }
       return { name: `自定义模型 · ${id.slice(0, 6)}`, provider: "BYOK 接入" };
     }
 
     // Transcripts sometimes store the bare BYOK profile uuid or the bare
     // BYOK model key instead of the "byok:" prefixed form.
     if (UUID_RE.test(rawKey)) {
-      const info = byokInfo(rawKey);
-      if (info) return info;
+      const info = byokModelMap[rawKey];
+      if (info) {
+        const r = byokResult(info);
+        if (r) return r;
+      }
       return { name: `自定义模型 · ${rawKey.slice(0, 6)}`, provider: "BYOK 接入" };
     }
     const lower = rawKey.toLowerCase();
     if (!catalog[rawKey] && byokKeys.has(lower)) {
-      const info = byokKeys.get(lower);
-      const label = info.display || catalog[info.key] || prettifyKey(info.key);
-      const brand = info.provider || "BYOK";
-      return { name: `${brand} · ${label}`, provider: info.provider ? `BYOK · ${info.provider}` : "BYOK 接入" };
+      const r = byokResult(byokKeys.get(lower));
+      if (r) return r;
+    }
+    // Bare profile ids written into transcripts without the "byok:" prefix.
+    if (/^qoder-custom-/i.test(rawKey)) {
+      const tail = rawKey.replace(/^qoder-custom-/i, "");
+      const info = byokModelMap[rawKey];
+      if (info) {
+        const r = byokResult(info);
+        if (r) return r;
+      }
+      return { name: `自定义模型 · ${tail.slice(0, 8)}`, provider: "BYOK 接入" };
     }
 
     const brand = brandOf(rawKey);

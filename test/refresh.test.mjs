@@ -46,7 +46,7 @@ function makeHome() {
     create table chat_sessions (session_id TEXT, title TEXT, cwd TEXT, git_branch TEXT, model TEXT, workspace_id TEXT);
     create table workspaces (workspace_id TEXT, name TEXT, root_paths_json TEXT, deleted_at TEXT);
     create table byok_model_capability_metadata (config_id TEXT, model_key TEXT);
-    create table byok_model_profiles (profile_id TEXT, provider_display_name TEXT, model_display_name TEXT, model_key TEXT);
+    create table byok_model_profiles (profile_id TEXT, provider_display_name TEXT, model_display_name TEXT, model_key TEXT, endpoint_url TEXT);
   `);
   db.prepare("insert into chat_session_messages values (?,?,?,?,?)").run(SESSION, TURN, "assistant", 1.25, Date.parse("2026-12-01T00:00:02.000Z"));
   db.prepare("insert into chat_session_messages values (?,?,?,?,?)").run("other-session", "orphan-turn", "assistant", 0.5, Date.parse("2026-12-01T01:00:00.000Z"));
@@ -85,7 +85,7 @@ test("refresh merges transcripts, credits, workspaces and models", async () => {
   const models = groupBy(index, index.requests, "model");
   const step = models.find((m) => m.name.includes("Step 9 Preview"));
   assert.ok(step, "byok model resolved");
-  assert.equal(step.provider, "BYOK 接入");
+  assert.equal(step.provider, "BYOK · 阶跃星辰");
 
   const payload = buildPanelPayload(index);
   assert.equal(payload.sessions.length, 2);
@@ -94,7 +94,7 @@ test("refresh merges transcripts, credits, workspaces and models", async () => {
   assert.equal(s.branch, "main");
   assert.equal(s.prompt, "演示会话标题");
   assert.equal(payload.requests.length, 2);
-  assert.ok(payload.models.some((m) => m.name === "BYOK · Step 9 Preview" && m.provider === "BYOK 接入"));
+  assert.ok(payload.models.some((m) => m.name === "阶跃星辰 · Step 9 Preview" && m.provider === "BYOK · 阶跃星辰"));
 
   fs.rmSync(env.home, { recursive: true, force: true });
 });
@@ -114,6 +114,7 @@ test("panel html renders self-contained output", async () => {
   assert.ok(!/src\s*=\s*"https?:/.test(html), "no external script refs");
   assert.ok(!/href\s*=\s*"https?:/.test(html), "no external link refs");
   assert.ok(html.includes("Chart"), "chart.js inlined");
+  assert.ok(html.includes('window.__QTS_INLINE__={"payload":{'), "payload inlined for standalone boot");
   const webviewHtml = renderPanelHtml(payload, { mode: "webview" });
-  assert.ok(webviewHtml.includes('<script id="payload" type="application/json">null</script>'));
+  assert.ok(webviewHtml.includes('window.__QTS_INLINE__={"payload":null};'));
 });
