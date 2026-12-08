@@ -1,0 +1,86 @@
+{
+  "name": "qoder-tokens-statis",
+  "displayName": "Qoder Tokens 统计",
+  "description": "本地查询并可视化 Qoder CN 的 token 与积分消耗：侧边面板、一键刷新、工作区/分支/模型供应商维度。全程本机只读解析，不联网。",
+  "version": "0.1.0",
+  "publisher": "jpg1024",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "token",
+    "credits",
+    "qoder",
+    "usage",
+    "statistics"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "qoderTokens",
+          "title": "Tokens 统计",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "qoderTokens": [
+        {
+          "id": "qoderTokens.panel",
+          "name": "Token 消耗面板",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "qoderTokens.refresh",
+        "title": "刷新数据",
+        "category": "Qoder Tokens",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "qoderTokens.exportHtml",
+        "title": "导出面板 HTML 并在浏览器打开",
+        "category": "Qoder Tokens"
+      },
+      {
+        "command": "qoderTokens.summary",
+        "title": "今日用量摘要",
+        "category": "Qoder Tokens"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "qoderTokens.refresh",
+          "when": "view == qoderTokens.panel",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Qoder Tokens 统计",
+      "properties": {
+        "qoderTokens.nodePath": {
+          "type": "string",
+          "default": "",
+          "description": "Node.js 可执行文件路径（需 >= 22.5，内置 node:sqlite）。留空则使用 PATH 中的 node。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "test": "node --test test/transcript.test.mjs test/refresh.test.mjs",
+    "install": "node scripts/install.mjs"
+  }
+}
