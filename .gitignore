@@ -5,3 +5,4 @@ demo/shot-*.png
 .qoder-probe/
 index.json
 qoder-tokens-panel.html
+dist/
